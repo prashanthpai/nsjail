@@ -224,6 +224,10 @@ message NsJailConfig {
 	optional uint64 cgroup_mem_memsw_max = 71 [default = 0]; /* In bytes */
 	/* If >= 0, maximum cumulative size of swap used inside any jail */
 	optional int64 cgroup_mem_swap_max = 72 [default = -1]; /* In bytes */
+	/* If > 0, memory usage soft limit (throttle but don't kill) inside any jail */
+	optional uint64 cgroup_mem_high = 88 [default = 0]; /* In bytes */
+	/* If >= 0, swap usage soft limit (throttle but don't kill) inside any jail */
+	optional int64 cgroup_mem_swap_high = 89 [default = -1]; /* In bytes */
 	/* Mount point for cgroups-memory in your system */
 	optional string cgroup_mem_mount = 73 [default = "/sys/fs/cgroup/memory"];
 	/* Writeable directory (for the nsjail user) under cgroup_mem_mount */

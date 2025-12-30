@@ -146,6 +146,8 @@ static const struct custom_option custom_opts[] = {
     { { "cgroup_mem_max", required_argument, nullptr, 0x0801 }, "Maximum number of bytes to use in the group (default: '0' - disabled)" },
     { { "cgroup_mem_memsw_max", required_argument, nullptr, 0x0804 }, "Maximum number of memory+swap bytes to use (default: '0' - disabled)" },
     { { "cgroup_mem_swap_max", required_argument, nullptr, 0x0805 }, "Maximum number of swap bytes to use (default: '-1' - disabled)" },
+    { { "cgroup_mem_high", required_argument, nullptr, 0x0806 }, "Memory usage soft limit in bytes - throttle but don't OOM kill (default: '0' - disabled)" },
+    { { "cgroup_mem_swap_high", required_argument, nullptr, 0x0807 }, "Swap usage soft limit in bytes - throttle but don't OOM kill (default: '-1' - disabled)" },
     { { "cgroup_mem_mount", required_argument, nullptr, 0x0802 }, "Location of memory cgroup FS (default: '/sys/fs/cgroup/memory')" },
     { { "cgroup_mem_parent", required_argument, nullptr, 0x0803 }, "Which pre-existing memory cgroup to use as a parent (default: 'NSJAIL')" },
     { { "cgroup_pids_max", required_argument, nullptr, 0x0811 }, "Maximum number of pids in a cgroup (default: '0' - disabled)" },
@@ -881,6 +883,12 @@ std::unique_ptr<nsj_t> parseArgs(int argc, char* argv[]) {
 		case 0x805:
 			nsj->njc.set_cgroup_mem_swap_max((ssize_t)strtoll(optarg, NULL, 0));
 			break;
+		case 0x806:
+			nsj->njc.set_cgroup_mem_high((size_t)strtoull(optarg, NULL, 0));
+			break;
+		case 0x807:
+			nsj->njc.set_cgroup_mem_swap_high((ssize_t)strtoll(optarg, NULL, 0));
+			break;
 		case 0x811:
 			nsj->njc.set_cgroup_pids_max((unsigned int)strtoul(optarg, NULL, 0));
 			break;
@@ -950,6 +958,18 @@ std::unique_ptr<nsj_t> parseArgs(int argc, char* argv[]) {
 	if (nsj->njc.cgroup_mem_memsw_max() > (size_t)0 &&
 	    nsj->njc.cgroup_mem_swap_max() >= (ssize_t)0) {
 		LOG_F("cannot set both cgroup_mem_memsw_max and cgroup_mem_swap_max");
+	}
+
+	if (nsj->njc.cgroup_mem_high() > (size_t)0 &&
+	    nsj->njc.cgroup_mem_max() > (size_t)0 &&
+	    nsj->njc.cgroup_mem_high() >= nsj->njc.cgroup_mem_max()) {
+		LOG_F("cgroup_mem_high must be less than cgroup_mem_max");
+	}
+
+	if (nsj->njc.cgroup_mem_swap_high() >= (ssize_t)0 &&
+	    nsj->njc.cgroup_mem_swap_max() >= (ssize_t)0 &&
+	    nsj->njc.cgroup_mem_swap_high() >= nsj->njc.cgroup_mem_swap_max()) {
+		LOG_F("cgroup_mem_swap_high must be less than cgroup_mem_swap_max");
 	}
 
 	return nsj;

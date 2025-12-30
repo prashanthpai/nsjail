@@ -70,7 +70,13 @@ static bool initNsFromParentMem(nsj_t* nsj, pid_t pid) {
 		memsw_max = nsj->njc.cgroup_mem_swap_max() + nsj->njc.cgroup_mem_max();
 	}
 
-	if (nsj->njc.cgroup_mem_max() == (size_t)0 && memsw_max == (size_t)0) {
+	ssize_t memsw_high = -1;
+	if (nsj->njc.cgroup_mem_swap_high() >= (ssize_t)0) {
+		memsw_high = nsj->njc.cgroup_mem_swap_high() + nsj->njc.cgroup_mem_high();
+	}
+
+	if (nsj->njc.cgroup_mem_max() == (size_t)0 && memsw_max == (size_t)0 &&
+	    nsj->njc.cgroup_mem_high() == (size_t)0 && memsw_high < (ssize_t)0) {
 		return true;
 	}
 
@@ -95,6 +101,18 @@ static bool initNsFromParentMem(nsj_t* nsj, pid_t pid) {
 		std::string mem_memsw_max_str = std::to_string(memsw_max);
 		RETURN_ON_FAILURE(writeToCgroup(mem_cgroup_path + "/memory.memsw.limit_in_bytes",
 		    mem_memsw_max_str, "memory+Swap cgroup max limit"));
+	}
+
+	if (nsj->njc.cgroup_mem_high() > (size_t)0) {
+		std::string mem_high_str = std::to_string(nsj->njc.cgroup_mem_high());
+		RETURN_ON_FAILURE(writeToCgroup(mem_cgroup_path + "/memory.soft_limit_in_bytes",
+		    mem_high_str, "memory cgroup soft limit"));
+	}
+
+	if (memsw_high >= (ssize_t)0) {
+		std::string mem_memsw_high_str = std::to_string(memsw_high);
+		RETURN_ON_FAILURE(writeToCgroup(mem_cgroup_path + "/memory.memsw.soft_limit_in_bytes",
+		    mem_memsw_high_str, "memory+Swap cgroup soft limit"));
 	}
 
 	return addPidToTaskList(mem_cgroup_path, pid);
@@ -175,7 +193,9 @@ static void removeCgroup(const std::string& cgroup_path) {
 
 void finishFromParent(nsj_t* nsj, pid_t pid) {
 	if (nsj->njc.cgroup_mem_max() != (size_t)0 ||
-	    nsj->njc.cgroup_mem_memsw_max() != (size_t)0) {
+	    nsj->njc.cgroup_mem_memsw_max() != (size_t)0 ||
+	    nsj->njc.cgroup_mem_high() != (size_t)0 ||
+	    nsj->njc.cgroup_mem_swap_high() >= (ssize_t)0) {
 		std::string mem_cgroup_path = nsj->njc.cgroup_mem_mount() + '/' +
 					      nsj->njc.cgroup_mem_parent() + "/NSJAIL." +
 					      std::to_string(pid);

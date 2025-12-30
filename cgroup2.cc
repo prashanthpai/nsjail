@@ -136,7 +136,8 @@ static bool needMemoryController(nsj_t* nsj) {
 	if (nsj->njc.cgroup_mem_memsw_max() > (size_t)0) {
 		swap_max = nsj->njc.cgroup_mem_memsw_max() - nsj->njc.cgroup_mem_max();
 	}
-	if (nsj->njc.cgroup_mem_max() == (size_t)0 && swap_max < (ssize_t)0) {
+	if (nsj->njc.cgroup_mem_max() == (size_t)0 && swap_max < (ssize_t)0 &&
+	    nsj->njc.cgroup_mem_high() == (size_t)0 && nsj->njc.cgroup_mem_swap_high() < (ssize_t)0) {
 		return false;
 	}
 	return true;
@@ -211,7 +212,8 @@ static bool initNsFromParentMem(nsj_t* nsj, pid_t pid) {
 		swap_max = nsj->njc.cgroup_mem_memsw_max() - nsj->njc.cgroup_mem_max();
 	}
 
-	if (nsj->njc.cgroup_mem_max() == (size_t)0 && swap_max < (ssize_t)0) {
+	if (nsj->njc.cgroup_mem_max() == (size_t)0 && swap_max < (ssize_t)0 &&
+	    nsj->njc.cgroup_mem_high() == (size_t)0 && nsj->njc.cgroup_mem_swap_high() < (ssize_t)0) {
 		return true;
 	}
 
@@ -227,6 +229,16 @@ static bool initNsFromParentMem(nsj_t* nsj, pid_t pid) {
 	if (swap_max >= (ssize_t)0) {
 		RETURN_ON_FAILURE(
 		    writeToCgroup(cgroup_path, "memory.swap.max", std::to_string(swap_max)));
+	}
+
+	if (nsj->njc.cgroup_mem_high() > (size_t)0) {
+		RETURN_ON_FAILURE(writeToCgroup(
+		    cgroup_path, "memory.high", std::to_string(nsj->njc.cgroup_mem_high())));
+	}
+
+	if (nsj->njc.cgroup_mem_swap_high() >= (ssize_t)0) {
+		RETURN_ON_FAILURE(writeToCgroup(
+		    cgroup_path, "memory.swap.high", std::to_string(nsj->njc.cgroup_mem_swap_high())));
 	}
 
 	return true;
@@ -269,7 +281,8 @@ bool initNsFromParent(nsj_t* nsj, pid_t pid) {
 
 void finishFromParent(nsj_t* nsj, pid_t pid) {
 	if (nsj->njc.cgroup_mem_max() != (size_t)0 || nsj->njc.cgroup_pids_max() != 0U ||
-	    nsj->njc.cgroup_cpu_ms_per_sec() != 0U) {
+	    nsj->njc.cgroup_cpu_ms_per_sec() != 0U || nsj->njc.cgroup_mem_high() != (size_t)0 ||
+	    nsj->njc.cgroup_mem_swap_high() >= (ssize_t)0) {
 		removeCgroup(getCgroupPath(nsj, pid));
 	}
 }
