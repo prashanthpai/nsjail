@@ -89,6 +89,8 @@ struct nsj_t {
 	std::vector<std::string> argv;
 	uid_t orig_uid;
 	uid_t orig_euid;
+	gid_t orig_gid;
+	gid_t orig_egid;
 	std::map<pid_t, pids_t> pids;
 	std::vector<idmap_t> uids;
 	std::vector<idmap_t> gids;

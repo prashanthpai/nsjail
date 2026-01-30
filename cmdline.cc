@@ -468,6 +468,8 @@ std::unique_ptr<nsj_t> parseArgs(int argc, char* argv[]) {
 	nsj->proc_path = "/proc";
 	nsj->orig_uid = getuid();
 	nsj->orig_euid = geteuid();
+	nsj->orig_gid = getgid();
+	nsj->orig_egid = getegid();
 	nsj->seccomp_fprog.filter = NULL;
 	nsj->seccomp_fprog.len = 0;
 

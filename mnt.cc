@@ -223,7 +223,7 @@ static int mountRWIfPossible(mount_t* mpt, const char* src, const char* dst) {
 	return res;
 }
 
-static bool mountPt(mount_t* mpt, const char* newroot, const char* tmpdir) {
+static bool mountPt(mount_t* mpt, const char* newroot, const char* tmpdir, nsj_t* nsj) {
 	LOG_D("Mounting %s", describeMountPt(*mpt).c_str());
 
 	char dstpath[PATH_MAX];
@@ -259,8 +259,28 @@ static bool mountPt(mount_t* mpt, const char* newroot, const char* tmpdir) {
 	}
 
 	if (mpt->is_dir) {
-		if (mkdir(dstpath, 0711) == -1 && errno != EEXIST) {
-			PLOG_W("mkdir(%s)", QC(dstpath));
+		bool dir_created = false;
+		if (mkdir(dstpath, 0711) == -1) {
+			if (errno != EEXIST) {
+				PLOG_W("mkdir(%s)", QC(dstpath));
+			}
+		} else {
+			dir_created = true;
+		}
+
+		/*
+		 * Fix ownership of newly created directories to match the user who invoked nsjail.
+		 * This is only needed when user namespaces are disabled. With user namespaces
+		 * enabled, UID mapping automatically ensures correct ownership. Without user
+		 * namespaces, we must explicitly chown since mkdir() creates directories owned
+		 * by the current euid (the target user), not the invoking user.
+		 * We use CAP_CHOWN which is retained via SECBIT_KEEP_CAPS.
+		 */
+		if (dir_created && !nsj->njc.clone_newuser() && geteuid() != nsj->orig_uid) {
+			if (chown(dstpath, nsj->orig_uid, nsj->orig_gid) == -1) {
+				PLOG_W("chown(%s, %d, %d) failed, directory will be owned by UID %d instead of %d",
+				    QC(dstpath), nsj->orig_uid, nsj->orig_gid, geteuid(), nsj->orig_uid);
+			}
 		}
 	} else {
 		int fd = TEMP_FAILURE_RETRY(open(dstpath, O_CREAT | O_RDONLY | O_CLOEXEC, 0644));
@@ -569,7 +589,7 @@ static bool initCloneNs(nsj_t* nsj) {
 			continue;
 		}
 
-		if (!mountPt(&mpt, destdir->c_str(), tmpdir->c_str()) && mpt.is_mandatory) {
+		if (!mountPt(&mpt, destdir->c_str(), tmpdir->c_str(), nsj) && mpt.is_mandatory) {
 			LOG_E("Couldn't mount %s", QC(mpt.dst));
 			return false;
 		}
